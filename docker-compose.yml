@@ -1,0 +1,18 @@
+services:
+  mysql:
+    image: mysql:8
+    container_name: food-spin-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: root123456
+      MYSQL_DATABASE: food_spin
+      MYSQL_USER: foodspin
+      MYSQL_PASSWORD: foodspin123
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./server/sql/schema.sql:/docker-entrypoint-initdb.d/schema.sql:ro
+
+volumes:
+  mysql-data:
