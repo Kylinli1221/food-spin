@@ -211,8 +211,9 @@ async function onTransitionEnd() {
   track('spin', { cuisine })
   try {
     await api.post('/spins', { cuisine })
-  } catch {
+  } catch (e) {
     // The result is already shown; a failed record is not fatal.
+    console.error('Failed to save spin record:', e)
   }
 }
 

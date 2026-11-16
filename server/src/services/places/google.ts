@@ -3,15 +3,18 @@ import { config } from '../../config';
 import { categorize } from '../categorizer';
 import { PlacesProvider, Restaurant } from './types';
 
-const NEARBY_SEARCH_URL = 'https://maps.googleapis.com/maps/api/place/nearbysearch/json';
+// Places API (New) — legacy nearbysearch is no longer available to new projects.
+const SEARCH_NEARBY_URL = 'https://places.googleapis.com/v1/places:searchNearby';
+const FIELD_MASK =
+  'places.id,places.displayName,places.formattedAddress,places.rating,places.types,places.location';
 
-interface GooglePlaceResult {
-  place_id?: string;
-  name?: string;
-  vicinity?: string;
+interface NewPlaceResult {
+  id?: string;
+  displayName?: { text?: string };
+  formattedAddress?: string;
   rating?: number;
   types?: string[];
-  geometry?: { location?: { lat?: number; lng?: number } };
+  location?: { latitude?: number; longitude?: number };
 }
 
 export class GooglePlacesProvider implements PlacesProvider {
@@ -28,30 +31,42 @@ export class GooglePlacesProvider implements PlacesProvider {
     lat: number,
     lng: number,
     radiusMeters: number,
-    language: string = 'en'
+    language: string = 'zh-CN'
   ): Promise<Restaurant[]> {
-    const resp = await axios.get(NEARBY_SEARCH_URL, {
-      params: {
-        location: `${lat},${lng}`,
-        radius: radiusMeters,
-        type: 'restaurant',
-        language,
-        key: this.key,
+    const resp = await axios.post(
+      SEARCH_NEARBY_URL,
+      {
+        includedTypes: ['restaurant'],
+        maxResultCount: 20,
+        languageCode: language,
+        locationRestriction: {
+          circle: {
+            center: { latitude: lat, longitude: lng },
+            radius: Math.min(radiusMeters, 50000),
+          },
+        },
       },
-      timeout: 5000,
-    });
+      {
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Goog-Api-Key': this.key,
+          'X-Goog-FieldMask': FIELD_MASK,
+        },
+        timeout: 5000,
+      }
+    );
 
-    const results: GooglePlaceResult[] = resp.data?.results ?? [];
+    const results: NewPlaceResult[] = resp.data?.places ?? [];
 
     return results
-      .filter((r) => r.place_id && r.name && r.geometry?.location)
+      .filter((r) => r.id && r.displayName?.text && r.location)
       .map((r) => ({
-        id: String(r.place_id),
-        name: String(r.name),
-        cuisine: categorize(r.types ?? [], r.name ?? ''),
-        address: r.vicinity ?? '',
-        lat: r.geometry?.location?.lat ?? lat,
-        lng: r.geometry?.location?.lng ?? lng,
+        id: String(r.id),
+        name: String(r.displayName?.text),
+        cuisine: categorize(r.types ?? [], r.displayName?.text ?? ''),
+        address: r.formattedAddress ?? '',
+        lat: r.location?.latitude ?? lat,
+        lng: r.location?.longitude ?? lng,
         rating: typeof r.rating === 'number' ? r.rating : undefined,
         source: 'google' as const,
       }));

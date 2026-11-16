@@ -25,6 +25,17 @@ app.use('/api/spins', spinsRouter);
 app.use('/api/config', configRouter);
 app.use('/api/admin', adminRouter);
 
+// ads.txt must be served from the site root for Google AdSense verification.
+// Nginx proxies `location = /ads.txt` here (see DEPLOYMENT.md).
+app.get('/ads.txt', (_req: Request, res: Response) => {
+  res.type('text/plain');
+  const pubId = config.ADS_CLIENT.replace(/^ca-/, '');
+  if (!pubId || !config.ADS_SLOT) {
+    return res.send('# AdSense not configured (set ADS_CLIENT / ADS_SLOT in server/.env)');
+  }
+  return res.send(`google.com, ${pubId}, DIRECT, f08c47fec0942fa0`);
+});
+
 // 404 for anything else
 app.use((_req: Request, res: Response) => {
   res.status(404).json({ error: 'not_found' });

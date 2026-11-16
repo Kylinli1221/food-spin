@@ -13,6 +13,7 @@
 
 <script setup lang="ts">
 import { nextTick, onMounted, ref } from 'vue'
+import { Capacitor } from '@capacitor/core'
 import { api } from '../api/client'
 import type { AppConfig } from '../api/types'
 import { loadAdScript, pushAd } from '../services/ads/googleAd'
@@ -23,6 +24,10 @@ const client = ref('')
 const slot = ref('')
 
 onMounted(async () => {
+  // AdSense policy: no web ads inside the native Android WebView (use AdMob there instead).
+  if (Capacitor.isNativePlatform()) {
+    return
+  }
   try {
     const { data } = await api.get<AppConfig>('/config')
     if (!data?.ads?.enabled) {
@@ -43,7 +48,14 @@ onMounted(async () => {
 
 <style scoped>
 .ad-banner {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: calc(50px + env(safe-area-inset-bottom));
+  z-index: 99;
   width: 100%;
   overflow: hidden;
+  background: #fff;
+  text-align: center;
 }
 </style>

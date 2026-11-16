@@ -74,10 +74,14 @@ export const CUISINE_ZH: Record<string, string> = {
  * Falls back to 'Fast Food' when nothing matches.
  */
 export function categorize(types: string[] = [], name: string = ''): string {
-  const lowerName = (name || '').toLowerCase();
+  // Places API (New) returns granular types like "pizza_restaurant" — fold
+  // them into the keyword haystack alongside the place name.
+  const haystack = [name, ...(types || []).map((t) => t.replace(/_/g, ' '))]
+    .join(' ')
+    .toLowerCase();
 
   for (const rule of NAME_RULES) {
-    if (rule.keywords.some((k) => lowerName.includes(k))) {
+    if (rule.keywords.some((k) => haystack.includes(k))) {
       return rule.cuisine;
     }
   }

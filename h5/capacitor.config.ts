@@ -1,7 +1,7 @@
 import type { CapacitorConfig } from '@capacitor/cli'
 
 const config: CapacitorConfig = {
-  appId: 'com.foodspin.app',
+  appId: 'com.elin.foodspin',
   appName: 'Food Spin',
   webDir: 'dist',
 }

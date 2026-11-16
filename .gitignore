@@ -18,6 +18,15 @@ h5/android/capacitor-cordova-android-plugins/build/
 !.env.sample
 !.env.template
 
+# Signing keys & certificates (never commit)
+*.keystore
+*.jks
+*.p12
+*.pem
+*.key
+google-services.json
+GoogleService-Info.plist
+
 # Logs
 *.log
 npm-debug.log*

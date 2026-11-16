@@ -57,7 +57,9 @@ ufw allow 'Nginx Full'
 ufw enable
 ```
 
-注意：**不要**对外放通 3306。建议把 `docker-compose.yml` 的端口映射改为仅本机：
+注意：除了系统防火墙，还要在**云服务商控制台的安全组**里放行入方向 80/443（如阿里云 ECS：实例 → 安全组 → 入方向规则，授权对象 `0.0.0.0/0`）。只配 ufw 而漏掉安全组，会导致外网完全访问不到 80 端口，Certbot 签证书时报 "Timeout during connect (likely firewall problem)"。
+
+另外**不要**对外放通 3306。建议把 `docker-compose.yml` 的端口映射改为仅本机：
 
 ```yaml
 ports:
@@ -89,7 +91,7 @@ nano .env
 | `DB_*` | 与 docker-compose 一致（默认 `foodspin / foodspin123 / food_spin`），生产请改密码并同步修改 `docker-compose.yml` |
 | `ADMIN_USERNAME` / `ADMIN_PASSWORD` | 初始管理员账号，仅在 admins 表为空时播种；首次登录后请在后台改密 |
 | `GOOGLE_PLACES_API_KEY` | 不填则餐厅接口返回 mock 数据 |
-| `ADS_CLIENT` / `ADS_SLOT` | 不填则客户端不渲染广告 |
+| `ADS_CLIENT` / `ADS_SLOT` | 不填则客户端不渲染广告（接入步骤见「八」） |
 
 启动数据库并验证表已建好：
 
@@ -190,6 +192,11 @@ server {
         proxy_set_header X-Forwarded-Proto $scheme;
     }
 
+    # ads.txt（AdSense 验证文件，由后端 /ads.txt 路由生成，见本文「八」）
+    location = /ads.txt {
+        proxy_pass http://127.0.0.1:3000;
+    }
+
     location / {
         try_files $uri $uri/ /index.html;   # history 路由回退
     }
@@ -273,11 +280,11 @@ npx cap sync android      # 首次使用先 npx cap add android（仓库已初�
 
 ### 4. 打 Debug APK（快速真机测试）
 
-命令行方式（无需打开 Android Studio）：
+命令行方式（无需打开 Android Studio）。注意：`npx cap` 命令一律在 `h5/` 根目录执行（在 `android/` 子目录里会报 "android platform has not been added yet"）；PowerShell 中运行 gradlew 要加 `.\`：
 
-```bash
+```powershell
 cd android
-gradlew assembleDebug
+.\gradlew assembleDebug
 # 产物：h5/android/app/build/outputs/apk/debug/app-debug.apk
 ```
 
@@ -325,9 +332,45 @@ cd /opt/food-spin && git pull
 nginx -t && systemctl reload nginx
 ```
 
+## 八、接入 Google AdSense（可选）
+
+架构：后端 `.env` 配 `ADS_CLIENT` / `ADS_SLOT` → 客户端启动时拉 `/api/config` → 在所有页面底部渲染锚定横幅；后端同时从同一配置生成站点根路径的 `/ads.txt`。**未配置时客户端不渲染广告**，`ads.txt` 返回注释行，可放心先部署后配置。
+
+### 1. 配置
+
+在 AdSense 后台拿到发布商 ID（`ca-pub-xxxxxxxx`，账号 → 设置）和广告位 ID（广告 → 广告单元），填入 `server/.env`：
+
+```dotenv
+ADS_CLIENT=ca-pub-xxxxxxxxxxxxxxxx
+ADS_SLOT=1234567890
+```
+
+```bash
+systemctl restart foodspin
+curl http://127.0.0.1:3000/ads.txt      # google.com, pub-xxx, DIRECT, f08c47fec0942fa0
+curl http://127.0.0.1:3000/api/config   # ads.enabled 应为 true
+```
+
+注意 `ADS_CLIENT` 必须带 `ca-` 前缀（后端生成 ads.txt 时会自动去掉前缀转成 `pub-` 格式）。
+
+### 2. Nginx
+
+在四.3 的站点配置中加上 `location = /ads.txt` 反代（示例配置已包含）。因为 `location /` 的 `try_files` 会把 `/ads.txt` 回退到 `index.html`，这条精确匹配必须单独存在。
+
+### 3. 上线验证清单
+
+- `curl https://spin.example.com/ads.txt` 返回 `google.com, pub-xxx, DIRECT, f08c47fec0942fa0`
+- `curl https://spin.example.com/api/config` 中 `ads.enabled` 为 `true`
+- AdSense 后台「网站」中该域名状态变为「已收到代码」（最长约 24 小时）
+- 页面必须是 HTTPS（AdSense 强制要求，见本文 四.4）
+- 站点需有隐私政策页（AdSense 合规要求），说明使用 Google 广告 Cookie
+- 账号通过审核前广告位不会有真实填充，空白属正常；横幅高度由 Google 自适应（约 50–100px），锚定在 tabbar 上方
+- **Android App 内不会展示**（WebView 内投放 AdSense 违反 Google 政策，代码已主动屏蔽）；如需 App 内广告请另接 AdMob
+
 ## 常见问题
 
 - **`curl /api/health` 不通**：`journalctl -u foodspin` 看后端日志，多为数据库未启动或 `.env` 的 DB 配置与 compose 不一致。
 - **页面 502**：后端没起来，或 Nginx `proxy_pass` 端口不对。
 - **App 能开但接口全失败**：`VITE_API_URL` 打进去的是旧地址（改 `.env` 后必须重新 `npm run build && npx cap sync android`），或用了 HTTP 明文被拦截。
 - **管理端刷新 404**：`try_files ... /index.html` 没配，或把 admin 挂到了子路径下（应使用独立子域）。
+- **Certbot 报 "Timeout during connect (likely firewall problem)"**：80 端口公网不可达。依次检查：云安全组是否放行 80/443（最常见）、`ufw status`、Nginx 是否在监听 80（`ss -tlnp | grep :80`）、域名 A 记录是否指向本机。从外网 `curl -I http://你的域名` 能通后再重跑 certbot。

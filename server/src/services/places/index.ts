@@ -23,7 +23,10 @@ export async function nearbyRestaurants(
       const restaurants = await new GooglePlacesProvider().nearby(lat, lng, radiusMeters, 'zh-CN');
       if (restaurants.length > 0) return { restaurants, source: 'google' };
     } catch (err) {
-      console.warn('[places] google provider failed:', err instanceof Error ? err.message : err);
+      const detail =
+        (err as { response?: { data?: unknown } })?.response?.data ??
+        (err instanceof Error ? err.message : err);
+      console.warn('[places] google provider failed:', JSON.stringify(detail));
     }
   }
 

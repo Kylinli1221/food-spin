@@ -4,7 +4,7 @@ import Vant from 'vant'
 import 'vant/lib/index.css'
 import App from './App.vue'
 import router from './router'
-import { i18n } from './i18n'
+import { i18n, initLocale } from './i18n'
 import { useAuthStore } from './stores/auth'
 import './style.css'
 
@@ -15,6 +15,7 @@ async function start() {
   app.use(router)
   app.use(Vant)
   app.use(i18n)
+  await initLocale()
 
   const auth = useAuthStore(pinia)
   try {

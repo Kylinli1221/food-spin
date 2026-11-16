@@ -9,13 +9,9 @@ function loadGoogleSdk(key: string): Promise<void> {
   if (w.google?.maps) {
     return Promise.resolve()
   }
-  const existing = document.getElementById(SCRIPT_ID) as HTMLScriptElement | null
-  if (existing) {
-    return new Promise((resolve, reject) => {
-      existing.addEventListener('load', () => resolve())
-      existing.addEventListener('error', () => reject(new Error('Google Maps SDK failed to load')))
-    })
-  }
+  // window.google 不存在时，残留 script 标签说明上次加载失败或仍在加载；
+  // 直接移除后走下方带超时的新建分支，避免等待一个永远不会触发事件的旧标签
+  document.getElementById(SCRIPT_ID)?.remove()
   return new Promise((resolve, reject) => {
     const timer = window.setTimeout(() => {
       reject(new Error('Google Maps SDK load timed out'))

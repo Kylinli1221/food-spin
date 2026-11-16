@@ -46,15 +46,12 @@
         </van-collapse-item>
       </van-collapse>
     </div>
-
-    <AdBanner />
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import AdBanner from '../components/AdBanner.vue'
 import { useRestaurantsStore } from '../stores/restaurants'
 import { getCurrentLocation } from '../services/location'
 import { createMapAdapter, type MapAdapter } from '../services/maps'

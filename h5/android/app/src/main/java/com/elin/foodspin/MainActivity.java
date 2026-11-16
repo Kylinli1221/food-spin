@@ -1,4 +1,4 @@
-package com.foodspin.app;
+package com.elin.foodspin;
 
 import com.getcapacitor.BridgeActivity;
 
